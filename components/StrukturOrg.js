@@ -2,12 +2,11 @@
 
 import { useState, useEffect } from "react";
 import Image from "next/image";
-import { pengurusData, generations } from "@/data/pengurusData";
+import { pengurusData } from "@/data/pengurusData";
 import { getBackendBase } from "@/lib/config";
 
 export default function StrukturOrg() {
   const [isMounted, setIsMounted] = useState(false);
-  const [selectedGen, setSelectedGen] = useState("22");
   const [activeModalPerson, setActiveModalPerson] = useState(null);
   const [currentData, setCurrentData] = useState(pengurusData["22"]);
 
@@ -16,35 +15,30 @@ export default function StrukturOrg() {
     setIsMounted(true);
   }, []);
 
-  // Sync data whenever generation changes, active only after component mounts in browser
+  // Sync data from backend if available, active only after component mounts in browser
   useEffect(() => {
     if (!isMounted) return;
 
     let isSubscribed = true;
-    const localGenData = pengurusData[selectedGen] || pengurusData["22"];
-    setCurrentData(localGenData);
+    const localData = pengurusData["22"];
+    setCurrentData(localData);
 
     async function syncBackendData() {
       try {
         const backendBase = getBackendBase();
-        const res = await fetch(`${backendBase}/api/structures/${selectedGen}`);
+        const res = await fetch(`${backendBase}/api/structures/22`);
         if (!res.ok) return;
         const json = await res.json();
 
         if (isSubscribed && json.success && Array.isArray(json.data) && json.data.length > 0) {
           const backendList = json.data;
 
-          // Jika untuk Angkatan 22 backend hanya mengembalikan template "Nama Personel", pertahankan data resmi
-          if (selectedGen === "22") {
-            const hasRealPersonnel = backendList.some(
-              (item) => item.name && item.name.trim().toLowerCase() !== "nama personel"
-            );
-            if (!hasRealPersonnel) {
-              return;
-            }
+          const hasRealPersonnel = backendList.some(
+            (item) => item.name && item.name.trim().toLowerCase() !== "nama personel"
+          );
+          if (!hasRealPersonnel) {
+            return;
           }
-          const genNum = parseInt(selectedGen, 10);
-          const isAkt18Or19 = genNum === 18 || genNum === 19;
 
           let wadan1 = null;
           let dan = null;
@@ -63,7 +57,7 @@ export default function StrukturOrg() {
             const rawPos = (item.position || "").trim();
             const posLower = rawPos.toLowerCase();
 
-            // Abaikan seluruh data dummy lama buatan AI
+            // Abaikan data dummy lama buatan AI
             const isDummyName = [
               "muhammad rifqi",
               "fathur rahman",
@@ -83,28 +77,21 @@ export default function StrukturOrg() {
               return;
             }
 
-            // Aturan ketat: Linmas hanya untuk Angkatan 18 & 19
-            if (!isAkt18Or19 && posLower.includes("linmas")) {
-              return;
-            }
-
             const personObj = {
               id: item.id || `be-${item.name}-${rawPos}`,
               name: item.name,
-              position: rawPos, // Render MURNI apa adanya
-              generation: item.generation || selectedGen,
+              position: rawPos,
+              generation: item.generation || "22",
               image:
                 item.image_url ||
                 (item.image_path ? `${backendBase}/storage/${item.image_path}` : "/images/placeholder.jpg"),
             };
 
-            // 1. Pimpinan Komando (Wadanpol 1/Wadanki 1, Danpol/Danki, Wadanpol 2/Wadanki 2)
+            // 1. Pimpinan Komando
             if (
               posLower.includes("wadanpol 1") ||
               posLower.includes("wadanki 1") ||
               posLower.includes("wadan 1") ||
-              posLower.includes("wadanki i") ||
-              posLower.includes("wadanpol i") ||
               posLower.includes("wakil 1")
             ) {
               wadan1 = personObj;
@@ -112,8 +99,6 @@ export default function StrukturOrg() {
               posLower.includes("wadanpol 2") ||
               posLower.includes("wadanki 2") ||
               posLower.includes("wadan 2") ||
-              posLower.includes("wadanki ii") ||
-              posLower.includes("wadanpol ii") ||
               posLower.includes("wakil 2")
             ) {
               wadan2 = personObj;
@@ -135,7 +120,7 @@ export default function StrukturOrg() {
             ) {
               pimpinanLain.push(personObj);
             }
-            // 2. Penegak Kedisiplinan Taruna (PKT)
+            // 2. PKT
             else if (posLower.includes("pkt") || posLower.includes("kedisiplinan")) {
               if (posLower.includes("ketua")) {
                 pktKetua.push(personObj);
@@ -147,14 +132,15 @@ export default function StrukturOrg() {
             else if (posLower.includes("sekretaris") || posLower.includes("bendahara")) {
               sekBen.push(personObj);
             }
-            // 5. Anggota (Khusus Angkatan 18 & 19)
+            // 4. Anggota
             else if (
-              isAkt18Or19 &&
-              (posLower === "anggota" || posLower.startsWith("anggota "))
+              posLower === "anggota" ||
+              posLower.startsWith("anggota ") ||
+              posLower === "anggota biasa"
             ) {
               anggota.push(personObj);
             }
-            // 4. Divisi Operasional (TIK, Jasmani, Humas, Linmas)
+            // 5. Divisi Operasional (TIK, Jasmani, Humas)
             else {
               divisiOps.push(personObj);
             }
@@ -173,16 +159,16 @@ export default function StrukturOrg() {
 
           if (hasAnyValidData) {
             setCurrentData({
-              pimpinan: pimpinanResult.length > 0 ? pimpinanResult : localGenData.pimpinan,
-              pkt: [...pktKetua, ...pktAnggota].length > 0 ? [...pktKetua, ...pktAnggota] : localGenData.pkt,
-              sekretarisBendahara: sekBen.length > 0 ? sekBen : localGenData.sekretarisBendahara,
-              divisiOperasional: divisiOps.length > 0 ? divisiOps : (localGenData.divisiOperasional || localGenData.divisiLain),
-              anggota: isAkt18Or19 ? (anggota.length > 0 ? anggota : (localGenData.anggota || [])) : [],
+              pimpinan: pimpinanResult.length > 0 ? pimpinanResult : localData.pimpinan,
+              pkt: [...pktKetua, ...pktAnggota].length > 0 ? [...pktKetua, ...pktAnggota] : localData.pkt,
+              sekretarisBendahara: sekBen.length > 0 ? sekBen : localData.sekretarisBendahara,
+              divisiOperasional: divisiOps.length > 0 ? divisiOps : localData.divisiOperasional,
+              anggota: anggota.length > 0 ? anggota : (localData.anggota || []),
             });
           }
         }
       } catch (err) {
-        // Fallback otomatis ke localGenData jika jaringan/server bermasalah
+        // Fallback otomatis ke localData jika jaringan/server bermasalah
       }
     }
 
@@ -191,7 +177,7 @@ export default function StrukturOrg() {
     return () => {
       isSubscribed = false;
     };
-  }, [selectedGen, isMounted]);
+  }, [isMounted]);
 
   // Modal open / close handlers
   const handleOpenModal = (person) => {
@@ -215,7 +201,7 @@ export default function StrukturOrg() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeModalPerson, isMounted]);
 
-  // SSR / Pre-hydration Shell (Mencegah Hydration Mismatch 100%)
+  // SSR / Pre-hydration Shell
   if (!isMounted) {
     return (
       <section id="struktur" className="section-padding relative overflow-hidden bg-slate-950/60 min-h-[500px]">
@@ -249,11 +235,8 @@ export default function StrukturOrg() {
   const pimpinanList = currentData?.pimpinan || [];
   const pktList = currentData?.pkt || [];
   const sekBenList = currentData?.sekretarisBendahara || [];
-  const divisiOpsList = currentData?.divisiOperasional || currentData?.divisiLain || [];
+  const divisiOpsList = currentData?.divisiOperasional || [];
   const anggotaList = currentData?.anggota || [];
-
-  const genNum = parseInt(selectedGen, 10);
-  const isAkt18Or19 = genNum === 18 || genNum === 19;
 
   return (
     <section id="struktur" className="section-padding relative overflow-hidden bg-slate-950/60">
@@ -262,7 +245,7 @@ export default function StrukturOrg() {
       <div className="absolute bottom-10 left-1/4 w-[500px] h-[250px] bg-amber-500/5 blur-[120px] pointer-events-none rounded-full" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        {/* Section Header */}
+        {/* Section Header: Langsung struktur di bawahnya tanpa tab angkatan */}
         <div className="text-center max-w-3xl mx-auto mb-12" data-aos="fade-up">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-semibold uppercase tracking-wider mb-4">
             <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
@@ -274,25 +257,6 @@ export default function StrukturOrg() {
           <p className="text-slate-400 text-sm sm:text-base leading-relaxed">
             Daftar komando dan pengurus Korps Polisi Taruna SMKN 2 Depok berdasarkan hierarki dan divisi penugasan.
           </p>
-
-          {/* Angkatan Switcher Tabs */}
-          <div className="flex flex-wrap items-center justify-center gap-2.5 mt-8">
-            {generations.map((gen) => (
-              <button
-                key={gen}
-                id={`btn-gen-${gen}`}
-                type="button"
-                onClick={() => setSelectedGen(gen)}
-                className={
-                  selectedGen === gen
-                    ? "px-5 py-2 rounded-full text-xs font-semibold tracking-wide transition-all duration-300 cursor-pointer bg-rose-600 text-white shadow-lg shadow-rose-600/30 border border-rose-500 scale-105"
-                    : "px-5 py-2 rounded-full text-xs font-semibold tracking-wide transition-all duration-300 cursor-pointer bg-slate-900/80 text-slate-400 border border-white/10 hover:text-white hover:border-white/20 hover:bg-slate-800/80"
-                }
-              >
-                Angkatan {gen}
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* ======================================================== */}
@@ -373,23 +337,19 @@ export default function StrukturOrg() {
                         {person.name}
                       </h4>
 
-                      {/* Position: Pure string as-is */}
+                      {/* Position */}
                       <div className="mb-2">
                         <span
                           className={
                             isDanpolOrDanki
                               ? "inline-block px-3 py-1 rounded-full text-xs font-semibold border bg-amber-500/15 text-amber-300 border-amber-500/30"
-                              : "inline-block px-3 py-1 rounded-full text-xs font-semibold border bg-amber-500/10 text-amber-200 border border-amber-500/20"
+                              : "inline-block px-3 py-1 rounded-full text-xs font-semibold border bg-amber-500/10 text-amber-200 border-amber-500/20"
                           }
                         >
                           {person.position}
                         </span>
                       </div>
                     </div>
-
-                    <span className="text-[11px] text-slate-400 font-mono block mt-2">
-                      Angkatan {person.generation || selectedGen}
-                    </span>
                   </div>
                 );
               })}
@@ -462,7 +422,7 @@ export default function StrukturOrg() {
                       {person.name}
                     </h4>
 
-                    {/* Position: Pure string as-is */}
+                    {/* Position */}
                     <div className="mb-2">
                       <span
                         className={
@@ -475,10 +435,6 @@ export default function StrukturOrg() {
                       </span>
                     </div>
                   </div>
-
-                  <span className="text-[11px] text-slate-400 font-mono block mt-2">
-                    Angkatan {person.generation || selectedGen}
-                  </span>
                 </div>
               );
             })}
@@ -536,24 +492,20 @@ export default function StrukturOrg() {
                     {person.name}
                   </h4>
 
-                  {/* Position: Pure string as-is */}
+                  {/* Position */}
                   <div className="mb-2">
                     <span className="inline-block px-3 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                       {person.position}
                     </span>
                   </div>
                 </div>
-
-                <span className="text-[11px] text-slate-400 font-mono block mt-2">
-                  Angkatan {person.generation || selectedGen}
-                </span>
               </div>
             ))}
           </div>
         </div>
 
         {/* ======================================================== */}
-        {/* 4. DIVISI OPERASIONAL (TIK, Jasmani, Humas, Linmas)      */}
+        {/* 4. DIVISI OPERASIONAL (TIK, Jasmani, Humas)              */}
         {/* ======================================================== */}
         <div className="mb-14" data-aos="fade-up">
           <div className="flex items-center justify-center gap-3 mb-8">
@@ -603,26 +555,22 @@ export default function StrukturOrg() {
                     {person.name}
                   </h4>
 
-                  {/* Position: Pure string as-is */}
+                  {/* Position */}
                   <div className="mb-2">
                     <span className="inline-block px-3 py-0.5 rounded-full text-xs font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30">
                       {person.position}
                     </span>
                   </div>
                 </div>
-
-                <span className="text-[11px] text-slate-400 font-mono block mt-2">
-                  Angkatan {person.generation || selectedGen}
-                </span>
               </div>
             ))}
           </div>
         </div>
 
         {/* ======================================================== */}
-        {/* 5. ANGGOTA (Khusus Angkatan 18 & 19)                      */}
+        {/* 5. ANGGOTA                                               */}
         {/* ======================================================== */}
-        {isAkt18Or19 && anggotaList.length > 0 && (
+        {anggotaList.length > 0 && (
           <div className="mb-14" data-aos="fade-up">
             <div className="flex items-center justify-center gap-3 mb-8">
               <div className="h-[1px] w-12 bg-gradient-to-r from-transparent to-rose-500/40" />
@@ -671,17 +619,13 @@ export default function StrukturOrg() {
                       {person.name}
                     </h4>
 
-                    {/* Position: Pure string as-is */}
+                    {/* Position */}
                     <div className="mb-2">
                       <span className="inline-block px-3 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">
                         {person.position}
                       </span>
                     </div>
                   </div>
-
-                  <span className="text-[11px] text-slate-400 font-mono block mt-2">
-                    Angkatan {person.generation || selectedGen}
-                  </span>
                 </div>
               ))}
             </div>
@@ -736,7 +680,7 @@ export default function StrukturOrg() {
               {activeModalPerson.name}
             </h3>
 
-            {/* Position: Pure string as-is */}
+            {/* Position */}
             <div className="mb-4">
               <span className="inline-block px-4 py-1 rounded-full text-xs sm:text-sm font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40">
                 {activeModalPerson.position}
@@ -746,7 +690,7 @@ export default function StrukturOrg() {
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-md bg-white/5 border border-white/10 text-xs font-mono text-slate-300 mb-6">
               <span>Korps POLTAR</span>
               <span className="text-slate-500">•</span>
-              <span>Angkatan {activeModalPerson.generation || selectedGen}</span>
+              <span>SMKN 2 Depok</span>
             </div>
 
             <div className="pt-4 border-t border-white/10 text-[11px] text-slate-400">

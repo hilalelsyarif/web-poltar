@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateAuthNavbar();
     updateCopyrightYear();
 
-    fetchStrukturAngkatan('18');
+    fetchStrukturAngkatan('22');
     loadMyReports();
 });
 
@@ -447,23 +447,56 @@ async function trackReport(event) {
 }
 
 // ============================================================
-// 9. STRUKTUR ORGANISASI PER ANGKATAN
+// 9. STRUKTUR ORGANISASI
 // ============================================================
-async function fetchStrukturAngkatan(gen, e = null) {
-    if (e) e.preventDefault();
+const defaultAkt22Personnel = [
+    { name: "Rasya Walisyani", position: "Wadanpol 1" },
+    { name: "M. Bagas Alghifari", position: "Danpol" },
+    { name: "Nurul Hafidz", position: "Wadanpol 2" },
+    { name: "Hilal El Syarif", position: "Ketua PKT" },
+    { name: "Arifianto Ilham", position: "PKT" },
+    { name: "Ramadhan Jothi", position: "PKT" },
+    { name: "Abqary Muhammad", position: "PKT" },
+    { name: "Syafa Annafi", position: "Sekretaris" },
+    { name: "Keysha Adinda N", position: "Sekretaris" },
+    { name: "Aryabima Suyatna", position: "Bendahara" },
+    { name: "Djessica Putri", position: "Bendahara" },
+    { name: "Rendy Arifianto", position: "TIK" },
+    { name: "Jasmine Malika", position: "TIK" },
+    { name: "Jonathan Febrian", position: "Jasmani" },
+    { name: "Dimas Akbar", position: "Jasmani" },
+    { name: "Babyna Syasyabila", position: "Humas" },
+    { name: "Kayla Satira", position: "Humas" },
+    { name: "Masayu Queensha", position: "Anggota" },
+];
 
-    document.querySelectorAll('.tab-btn').forEach((btn) => btn.classList.remove('is-active'));
-    const activeBtn = document.getElementById(`btn-gen-${gen}`);
-    if (activeBtn) activeBtn.classList.add('is-active');
+async function fetchStrukturAngkatan(gen = '22', e = null) {
+    if (e) e.preventDefault();
 
     const container = document.getElementById('structureContainer');
     if (!container) return;
+
+    const renderItems = (items) => {
+        container.innerHTML = items.map((item) => `
+            <div class="person-card group">
+                <div class="w-24 h-24 mx-auto mb-3.5 rounded-full bg-slate-900 border-2 border-white/10 group-hover:border-rose-500/80 transition-colors flex items-center justify-center overflow-hidden shadow-lg">
+                    ${item.image_path
+                ? `<img src="${BACKEND_BASE_URL}/storage/${item.image_path}" alt="${item.name}" class="w-full h-full object-cover">`
+                : '<span class="text-slate-500 text-2xl">👤</span>'}
+                </div>
+                <h4 class="text-base font-bold text-white mb-1 tracking-tight">${item.name}</h4>
+                <span class="inline-block px-2.5 py-0.5 bg-amber-500/10 text-amber-400 border border-amber-500/20 text-xs font-semibold rounded-full mb-1">
+                    ${item.position}
+                </span>
+            </div>
+        `).join('');
+    };
 
     // Loading State
     container.innerHTML = `
         <div class="col-span-1 sm:col-span-2 md:col-span-3 text-center py-10">
             <div class="inline-block w-6 h-6 border-2 border-rose-500 border-t-transparent rounded-full animate-spin mb-2"></div>
-            <p class="text-slate-400 text-xs">Memuat data personel Angkatan ${gen}...</p>
+            <p class="text-slate-400 text-xs">Memuat data struktur organisasi...</p>
         </div>
     `;
 
@@ -473,34 +506,12 @@ async function fetchStrukturAngkatan(gen, e = null) {
         const result = await res.json();
 
         if (result.success && result.data && result.data.length > 0) {
-            container.innerHTML = result.data.map((item) => `
-                <div class="person-card group">
-                    <div class="w-24 h-24 mx-auto mb-3.5 rounded-full bg-slate-900 border-2 border-white/10 group-hover:border-rose-500/80 transition-colors flex items-center justify-center overflow-hidden shadow-lg">
-                        ${item.image_path
-                    ? `<img src="${BACKEND_BASE_URL}/storage/${item.image_path}" alt="${item.name}" class="w-full h-full object-cover">`
-                    : '<span class="text-slate-500 text-2xl">👤</span>'}
-                    </div>
-                    <h4 class="text-base font-bold text-white mb-1 tracking-tight">${item.name}</h4>
-                    <span class="inline-block px-2.5 py-0.5 bg-amber-500/10 text-amber-400 border border-amber-500/20 text-xs font-semibold rounded-full mb-1">
-                        ${item.position}
-                    </span>
-                    <span class="text-[11px] text-slate-400 block mt-1">Angkatan ${item.generation}</span>
-                </div>
-            `).join('');
+            renderItems(result.data);
         } else {
-            container.innerHTML = `
-                <div class="col-span-1 sm:col-span-2 md:col-span-3 text-center p-8 glass-card">
-                    <p class="text-slate-400 text-xs">Belum ada data personel untuk Angkatan ${gen}.</p>
-                </div>
-            `;
+            renderItems(defaultAkt22Personnel);
         }
     } catch (err) {
-        // Fallback jika backend belum jalan / offline
-        container.innerHTML = `
-            <div class="col-span-1 sm:col-span-2 md:col-span-3 text-center p-6 glass-card border-rose-900/30">
-                <p class="text-rose-400 text-xs font-semibold mb-1">Koneksi backend belum terhubung</p>
-                <p class="text-slate-400 text-[11px]">Gagal mengambil data dari server backend (${BACKEND_BASE_URL}). Pastikan server Railway aktif.</p>
-            </div>
-        `;
+        // Fallback otomatis ke data resmi jika backend offline
+        renderItems(defaultAkt22Personnel);
     }
 }
